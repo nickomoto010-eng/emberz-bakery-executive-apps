@@ -1,0 +1,2 @@
+const {requireSession}=require('../../../lib/roblox-auth');
+module.exports=async(req,res)=>{if(req.method!=='GET')return res.status(405).json({error:'Method not allowed'});const s=requireSession(req);if(!s)return res.status(401).json({authenticated:false});return res.status(200).json({authenticated:true,user:{userId:s.userId,username:s.username,displayName:s.displayName,avatar:s.avatar,role:s.role,rank:s.rank,canAccessERD:s.canReview,canReview:s.canReview,canManageSettings:s.canManageSettings,canOverride:s.canOverride}})};
