@@ -1,0 +1,3 @@
+const crypto=require('crypto');
+const {setExecutiveSession}=require('../lib/executive-auth');
+module.exports=async(req,res)=>{if(req.method!=='POST')return res.status(405).json({error:'Method not allowed'});try{const expected=process.env.EXECUTIVE_ACCESS_PASSWORD;if(!expected)return res.status(503).json({error:'Executive access password is not configured.'});const supplied=String((req.body||{}).password||'');const a=Buffer.from(supplied),b=Buffer.from(expected);if(a.length!==b.length||!crypto.timingSafeEqual(a,b))return res.status(401).json({error:'Incorrect password. Please try again.'});setExecutiveSession(res,crypto.randomUUID());return res.status(200).json({ok:true});}catch(e){return res.status(500).json({error:'Could not verify executive access.'})}};
