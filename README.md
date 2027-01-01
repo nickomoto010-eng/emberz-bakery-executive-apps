@@ -1,33 +1,38 @@
 # Emberz Bakery Executive Applications
 
-Separate applicant forms for **Staffing** and **Public Relations**, feeding one shared executive review dashboard.
+Separate applicant forms for **Staffing** and **Public Relations**, feeding one shared Executive Review Dashboard.
 
 ## Applicant rules
 - Roblox group: [Emberz Bakery](https://www.roblox.com/communities/655061088/Emberz-Bakery#!/about) (group ID `655061088`).
-- Applicants of **any rank** may apply.
-- Applicants must be current group members. Membership is checked during verification and again on submission.
+- Applicants of **any rank** may apply, provided they are group members.
 - Applicants may have one active application per department.
-
-## Supabase
-Run the database setup in Supabase SQL Editor. The app uses the `executive_applications` and `application_settings` tables.
+- Applicants sign in with Roblox OAuth 2.0 before applying. Group membership and rank are read during sign-in and stored in a signed, HttpOnly, Secure session cookie.
 
 ## Vercel environment variables
-Set these in the Vercel project (Production, Preview, and Development as appropriate):
+Set the following for Production:
 - `SUPABASE_URL`: Supabase project URL.
-- `SUPABASE_SERVICE_ROLE_KEY`: Supabase service-role key. Server-side only; never expose it in browser code.
-- `REVIEWER_ACCESS_CODES`: JSON array mapping private reviewer codes to Roblox user IDs, for example:
-  `[{"code":"REPLACE_WITH_A_LONG_RANDOM_PRIVATE_CODE","userId":"123456789","username":"Reviewer"}]`
-  Give each authorized reviewer a different, private code. Do not share a common code.
-- No Roblox OAuth is used.
+- `SUPABASE_SERVICE_ROLE_KEY`: Supabase service-role key. Server-side only.
+- `ROBLOX_OAUTH_CLIENT_ID`: Client ID from the Roblox OAuth application.
+- `ROBLOX_OAUTH_CLIENT_SECRET`: Client secret from the Roblox OAuth application.
+- `ROBLOX_SESSION_SECRET`: Random secret of at least 32 characters for signing OAuth state and sessions.
+
+Register this exact redirect URI in the Roblox OAuth application:
+`https://emberz-bakery-executive-apps.vercel.app/api/auth/roblox/callback`
+
+Request the `openid` and `profile` scopes. Never expose the OAuth client secret or Supabase service-role key in browser code or commit them to Git.
 
 ## Reviewer permissions
-- The API checks each code against its mapped Roblox user ID, verifies that account is still in group `655061088`, and reads its current group rank from Roblox on every dashboard API request.
-- **Executive Manager (EM) and above** can open and use the review dashboard.
+- **Executive Manager (EM) and above** can open and use the shared review dashboard.
 - **Managing Junior (MJ) and above** can close/reopen applications.
-- Rank thresholds are discovered from the group's role list by matching the role names `Executive Manager` and `Managing Junior`. Keep those role names present in the group.
-- Acceptance remains disabled until the multi-review approval workflow is implemented. Reviewers can mark applications under review or rejected.
+- Founder and Co-Founder retain the immediate acceptance override.
+- Standard acceptance requires three distinct EM+ approvals.
+- Reviewer actions validate the signed server-side session; they do not make a new Roblox group API request on each action.
+- Sessions expire after eight hours. A fresh Roblox sign-in refreshes the verified group role.
 
 ## Routes
 - Applicant portal: `/`
 - Executive review: `/dashboard.html`
+- Roblox OAuth start: `/api/auth/roblox/start`
+- Roblox OAuth callback: `/api/auth/roblox/callback`
+- Session status: `/api/auth/roblox/session`
 - Review API: `/api/review`
