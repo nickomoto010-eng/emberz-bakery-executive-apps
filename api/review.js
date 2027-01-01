@@ -1,11 +1,12 @@
 const {createClient}=require('@supabase/supabase-js');
 const {requireSession}=require('../lib/roblox-auth');
 const GROUP_ID=655061088;
+const db=()=>{if(!process.env.SUPABASE_URL||!process.env.SUPABASE_SERVICE_ROLE_KEY)throw Error('Storage is not configured.');return createClient(process.env.SUPABASE_URL,process.env.SUPABASE_SERVICE_ROLE_KEY,{auth:{persistSession:false}})};
 function reviewer(req){const s=requireSession(req);if(!s||!s.canReview)return null;return {userId:s.userId,username:s.username,role:s.role,rank:s.rank,canReview:!!s.canReview,canManageSettings:!!s.canManageSettings,canOverride:!!s.canOverride}}
 module.exports=async(req,res)=>{
  try{
   const staff=await reviewer(req);
-  if(!staff)return res.status(401).json({error:'Reviewer access denied. Use your assigned private reviewer access code and make sure your Roblox account is in the group.'});
+  if(!staff)return res.status(401).json({error:'Reviewer access denied. Sign in with a verified Roblox account with Executive Manager rank or above.'});
   const client=db();
   if(req.method==='GET'){
    if(!staff.canReview)return res.status(403).json({error:'Executive Manager (EM) rank or above is required to access the review dashboard.'});
