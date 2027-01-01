@@ -1,15 +1,15 @@
 const {createClient}=require('@supabase/supabase-js');
-const {requireSession}=require('../lib/roblox-auth');
+const {requireExecutiveSession}=require('../lib/executive-auth');
 const GROUP_ID=655061088;
 const db=()=>{if(!process.env.SUPABASE_URL||!process.env.SUPABASE_SERVICE_ROLE_KEY)throw Error('Storage is not configured.');return createClient(process.env.SUPABASE_URL,process.env.SUPABASE_SERVICE_ROLE_KEY,{auth:{persistSession:false}})};
-function reviewer(req){const s=requireSession(req);if(!s||!s.canReview)return null;return {userId:s.userId,username:s.username,role:s.role,rank:s.rank,canReview:!!s.canReview,canManageSettings:!!s.canManageSettings,canOverride:!!s.canOverride}}
+function reviewer(req){const s=requireExecutiveSession(req);if(!s)return null;return {userId:s.reviewerId,username:'Executive reviewer',role:'Password access',rank:'—',canReview:true,canManageSettings:true,canOverride:false}}
 module.exports=async(req,res)=>{
  try{
   const staff=await reviewer(req);
-  if(!staff)return res.status(401).json({error:'Reviewer access denied. Sign in with a verified Roblox account with Managing Junior rank or above.'});
+  if(!staff)return res.status(401).json({error:'Executive access denied. Enter the executive access password.'});
   const client=db();
   if(req.method==='GET'){
-   if(!staff.canReview)return res.status(403).json({error:'Managing Junior (MJ) rank or above is required to access the review dashboard.'});
+   if(!staff.canReview)return res.status(403).json({error:'Executive password access is required to access the review dashboard.'});
    const [{data,error},{data:setting, error:settingError},{data:votes,error:voteError}]=await Promise.all([
     client.from('executive_applications').select('*').order('created_at',{ascending:false}).limit(300),
     client.from('application_settings').select('is_open').eq('id',1).maybeSingle(),
@@ -20,13 +20,13 @@ module.exports=async(req,res)=>{
    return res.status(200).json({applications,isOpen:setting?.is_open!==false,reviewer:{username:staff.username,role:staff.role,rank:staff.rank,canManageSettings:staff.canManageSettings,canOverride:staff.canOverride}});
   }
   if(req.method==='POST'){
-   if(!staff.canManageSettings)return res.status(403).json({error:'Managing Junior (MJ) rank or above is required to close or reopen applications.'});
+   if(!staff.canManageSettings)return res.status(403).json({error:'Executive password access is required to close or reopen applications.'});
    const {is_open}=req.body||{};if(typeof is_open!=='boolean')return res.status(400).json({error:'Provide is_open as true or false.'});
    const {error}=await client.from('application_settings').upsert({id:1,is_open,updated_at:new Date().toISOString()},{onConflict:'id'});
    if(error)throw error;return res.status(200).json({ok:true,isOpen:is_open});
   }
   if(req.method==='PATCH'){
-   if(!staff.canReview)return res.status(403).json({error:'Managing Junior (MJ) rank or above is required to review applications.'});
+   if(!staff.canReview)return res.status(403).json({error:'Executive password access is required to review applications.'});
    const {id,action,review_note}=req.body||{};if(!id)return res.status(400).json({error:'Application ID is required.'});
    const {data:app,error:appError}=await client.from('executive_applications').select('id,status').eq('id',id).maybeSingle();
    if(appError)throw appError;if(!app)return res.status(404).json({error:'Application not found.'});
@@ -43,7 +43,7 @@ module.exports=async(req,res)=>{
     return res.status(200).json({ok:true,approvalCount,status:approvalCount>=3?'accepted':'under_review'});
    }
    if(action==='override_accept'){
-    if(!staff.canOverride)return res.status(403).json({error:'Only a verified Founder or Co-Founder can override the three-approval requirement.'});
+    if(!staff.canOverride)return res.status(403).json({error:'Founder/Co-Founder override is disabled for shared-password access.'});
     const {error}=await client.from('executive_applications').update({status:'accepted',review_note:String(review_note||'').slice(0,2000),updated_at:new Date().toISOString()}).eq('id',id);
     if(error)throw error;return res.status(200).json({ok:true,approvalCount:3,status:'accepted',overridden:true});
    }
