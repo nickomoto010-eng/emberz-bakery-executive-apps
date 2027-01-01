@@ -1,5 +1,6 @@
 const {createClient}=require('@supabase/supabase-js');
-const {randomBytes}=require('crypto');\nconst {requireSession}=require('../lib/roblox-auth');
+const {randomBytes}=require('crypto');
+const {requireSession}=require('../lib/roblox-auth');
 const db=()=>{if(!process.env.SUPABASE_URL||!process.env.SUPABASE_SERVICE_ROLE_KEY)throw Error('Applications storage is not configured.');return createClient(process.env.SUPABASE_URL,process.env.SUPABASE_SERVICE_ROLE_KEY,{auth:{persistSession:false}})};
 module.exports=async(req,res)=>{if(req.method!=='POST')return res.status(405).json({error:'Method not allowed'});try{const session=requireSession(req);if(!session)return res.status(401).json({error:'Sign in with Roblox before applying.'});const b=req.body||{},departments=['Staffing','Public Relations'];if(!departments.includes(b.department))return res.status(400).json({error:'Choose a valid department.'});if(!b.discordUsername||!/^[0-9]{17,20}$/.test(String(b.discordId||''))||!Array.isArray(b.answers)||b.answers.length<1||b.answers.some(a=>!a.question||!String(a.answer||'').trim()))return res.status(400).json({error:'Complete all required fields and questions.'});
 const client=db();const {data:setting,error:settingError}=await client.from('application_settings').select('is_open').eq('id',1).maybeSingle();if(settingError)throw settingError;if(setting&&setting.is_open===false)return res.status(423).json({error:'Applications are currently closed. Please check back later.'});
