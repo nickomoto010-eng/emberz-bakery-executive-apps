@@ -1,32 +1,7 @@
 const {createClient}=require('@supabase/supabase-js');
-const {timingSafeEqual}=require('crypto');
+const {requireSession}=require('../lib/roblox-auth');
 const GROUP_ID=655061088;
-const db=()=>{if(!process.env.SUPABASE_URL||!process.env.SUPABASE_SERVICE_ROLE_KEY)throw Error('Storage is not configured. Add SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY in Vercel.');return createClient(process.env.SUPABASE_URL,process.env.SUPABASE_SERVICE_ROLE_KEY,{auth:{persistSession:false}})};
-function safeEqual(a,b){const x=Buffer.from(String(a));const y=Buffer.from(String(b));return x.length===y.length&&timingSafeEqual(x,y)}
-function reviewerCodes(){try{const value=JSON.parse(process.env.REVIEWER_ACCESS_CODES||'[]');return Array.isArray(value)?value:[]}catch{return []}}
-async function reviewer(req){
- const header=String(req.headers.authorization||'');if(!header.startsWith('Bearer '))return null;
- const code=header.slice(7);if(!code)return null;
- const entry=reviewerCodes().find(x=>typeof x.code==='string'&&safeEqual(x.code,code)&&/^\d+$/.test(String(x.userId||'')));
- if(!entry)return null;
- const [membershipResponse,rolesResponse]=await Promise.all([
-  fetch('https://groups.roblox.com/v2/users/'+encodeURIComponent(entry.userId)+'/groups/roles'),
-  fetch('https://groups.roblox.com/v1/groups/'+GROUP_ID+'/roles')
- ]);
- if(!membershipResponse.ok||!rolesResponse.ok)throw Error('Roblox group verification is temporarily unavailable. Try again.');
- const [membershipData,rolesData]=await Promise.all([membershipResponse.json(),rolesResponse.json()]);
- const membership=(membershipData.data||[]).find(x=>Number(x.group?.id)===GROUP_ID);
- if(!membership)return null;
- const roles=rolesData.roles||rolesData.data||[];
- const roleRank=(needle)=>{const role=roles.find(r=>String(r.name||'').toLowerCase().includes(needle));return role?Number(role.rank):null};
- const emRank=roleRank('executive manager');
- const mjRank=roleRank('managing junior');
- if(emRank===null||mjRank===null)throw Error('Could not identify the Executive Manager and Managing Junior ranks in the Roblox group.');
- const rank=Number(membership.role?.rank||0),role=String(membership.role?.name||'');
- const normalized=role.toLowerCase().replace(/[‐‑‒–—]/g,'-');
- const canOverride=normalized.includes('founder')||normalized.includes('co-founder')||normalized.includes('co founder');
- return {userId:String(entry.userId),username:String(membership.user?.username||entry.username||'Reviewer'),role,rank,canReview:rank>=emRank,canManageSettings:rank>=mjRank,canOverride};
-}
+function reviewer(req){const s=requireSession(req);if(!s||!s.canReview)return null;return {userId:s.userId,username:s.username,role:s.role,rank:s.rank,canReview:!!s.canReview,canManageSettings:!!s.canManageSettings,canOverride:!!s.canOverride}}
 module.exports=async(req,res)=>{
  try{
   const staff=await reviewer(req);
