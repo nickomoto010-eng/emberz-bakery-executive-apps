@@ -18,3 +18,14 @@ create index if not exists executive_applications_department_idx on public.execu
 alter table public.executive_applications enable row level security;
 -- The app accesses this table only from Vercel serverless functions using the service-role key.
 -- Do not expose SUPABASE_SERVICE_ROLE_KEY in frontend code.
+-- Application tracking and portal availability
+alter table public.executive_applications add column if not exists tracking_token text;
+create unique index if not exists executive_applications_tracking_token_idx on public.executive_applications(tracking_token) where tracking_token is not null;
+create index if not exists executive_applications_applicant_department_status_idx on public.executive_applications(roblox_user_id,department,status);
+create table if not exists public.application_settings (
+ id integer primary key check (id=1),
+ is_open boolean not null default true,
+ updated_at timestamptz not null default now()
+);
+insert into public.application_settings(id,is_open) values(1,true) on conflict(id) do nothing;
+alter table public.application_settings enable row level security;
