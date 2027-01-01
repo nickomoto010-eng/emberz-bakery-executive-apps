@@ -6,10 +6,10 @@ function reviewer(req){const s=requireSession(req);if(!s||!s.canReview)return nu
 module.exports=async(req,res)=>{
  try{
   const staff=await reviewer(req);
-  if(!staff)return res.status(401).json({error:'Reviewer access denied. Sign in with a verified Roblox account with Executive Manager rank or above.'});
+  if(!staff)return res.status(401).json({error:'Reviewer access denied. Sign in with a verified Roblox account with Managing Junior rank or above.'});
   const client=db();
   if(req.method==='GET'){
-   if(!staff.canReview)return res.status(403).json({error:'Executive Manager (EM) rank or above is required to access the review dashboard.'});
+   if(!staff.canReview)return res.status(403).json({error:'Managing Junior (MJ) rank or above is required to access the review dashboard.'});
    const [{data,error},{data:setting, error:settingError},{data:votes,error:voteError}]=await Promise.all([
     client.from('executive_applications').select('*').order('created_at',{ascending:false}).limit(300),
     client.from('application_settings').select('is_open').eq('id',1).maybeSingle(),
@@ -26,7 +26,7 @@ module.exports=async(req,res)=>{
    if(error)throw error;return res.status(200).json({ok:true,isOpen:is_open});
   }
   if(req.method==='PATCH'){
-   if(!staff.canReview)return res.status(403).json({error:'Executive Manager (EM) rank or above is required to review applications.'});
+   if(!staff.canReview)return res.status(403).json({error:'Managing Junior (MJ) rank or above is required to review applications.'});
    const {id,action,review_note}=req.body||{};if(!id)return res.status(400).json({error:'Application ID is required.'});
    const {data:app,error:appError}=await client.from('executive_applications').select('id,status').eq('id',id).maybeSingle();
    if(appError)throw appError;if(!app)return res.status(404).json({error:'Application not found.'});
