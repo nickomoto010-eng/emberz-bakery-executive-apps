@@ -11,7 +11,7 @@ module.exports=async(req,res)=>{
    if(!process.env.DISCORD_OAUTH_CLIENT_ID||!process.env.DISCORD_OAUTH_CLIENT_SECRET)throw Error('Discord OAuth is not configured yet. Add DISCORD_OAUTH_CLIENT_ID and DISCORD_OAUTH_CLIENT_SECRET in Vercel.');
    if(!process.env.SUPABASE_URL||!process.env.SUPABASE_SERVICE_ROLE_KEY)throw Error('Application storage is not configured.');
    const id=String(req.query.applicationId||''),trackingToken=String(req.query.trackingToken||'');
-   if(!/^\\d+$/.test(id)||!/^[a-f0-9]{48}$/.test(trackingToken))return res.status(400).send('Invalid application verification request.');
+   if(!/^\d+$/.test(id)||!/^[a-f0-9]{48}$/.test(trackingToken))return res.status(400).send('Invalid application verification request.');
    const client=db();const {data:app,error}=await client.from('executive_applications').select('id,roblox_user_id,tracking_token').eq('id',id).eq('tracking_token',trackingToken).maybeSingle();
    if(error)throw error;if(!app||String(app.roblox_user_id)!==String(session.userId))return res.status(403).send('This application does not belong to your signed-in Roblox account.');
    const state=crypto.randomBytes(32).toString('base64url');
@@ -30,7 +30,7 @@ module.exports=async(req,res)=>{
   const tokenResponse=await fetch('https://discord.com/api/v10/oauth2/token',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({client_id:process.env.DISCORD_OAUTH_CLIENT_ID,client_secret:process.env.DISCORD_OAUTH_CLIENT_SECRET,grant_type:'authorization_code',code,redirect_uri:redirect})});
   const tokens=await tokenResponse.json();if(!tokenResponse.ok||!tokens.access_token)throw Error(tokens.error_description||tokens.error||'Discord token exchange failed.');
   const userResponse=await fetch('https://discord.com/api/v10/users/@me',{headers:{Authorization:'Bearer '+tokens.access_token}});
-  const user=await userResponse.json();if(!userResponse.ok||!/^\\d{17,20}$/.test(String(user.id||'')))throw Error('Could not authenticate your Discord account.');
+  const user=await userResponse.json();if(!userResponse.ok||!/^\d{17,20}$/.test(String(user.id||'')))throw Error('Could not authenticate your Discord account.');
   const client=db();const {data:app,error}=await client.from('executive_applications').select('*').eq('id',pending.applicationId).eq('tracking_token',pending.trackingToken).maybeSingle();
   if(error)throw error;if(!app||String(app.roblox_user_id)!==String(session.userId))throw Error('Application ownership could not be confirmed.');
   if(String(user.id)!==String(app.discord_id)){
