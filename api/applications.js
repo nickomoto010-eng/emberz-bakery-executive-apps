@@ -9,7 +9,7 @@ module.exports=async(req,res)=>{
   if(req.method==='GET'){
    if(!session)return res.status(401).json({error:'Sign in with Roblox to view your applications.'});
    const {data,error}=await db().from('executive_applications')
-    .select('id,department,status,created_at,updated_at,tracking_token')
+    .select('id,department,status,created_at,updated_at,tracking_token,discord_username,discord_verification_status,discord_verification_reason,discord_verified_at')
     .eq('roblox_user_id',String(session.userId))
     .order('created_at',{ascending:false});
    if(error)throw error;
