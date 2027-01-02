@@ -3,9 +3,18 @@ const {randomBytes}=require('crypto');
 const {requireSession}=require('../lib/roblox-auth');
 const db=()=>{if(!process.env.SUPABASE_URL||!process.env.SUPABASE_SERVICE_ROLE_KEY)throw Error('Applications storage is not configured.');return createClient(process.env.SUPABASE_URL,process.env.SUPABASE_SERVICE_ROLE_KEY,{auth:{persistSession:false}})};
 module.exports=async(req,res)=>{
- if(req.method!=='POST')return res.status(405).json({error:'Method not allowed'});
+ if(!['GET','POST'].includes(req.method))return res.status(405).json({error:'Method not allowed'});
  try{
   const session=requireSession(req);
+  if(req.method==='GET'){
+   if(!session)return res.status(401).json({error:'Sign in with Roblox to view your applications.'});
+   const {data,error}=await db().from('executive_applications')
+    .select('id,department,status,created_at,updated_at,tracking_token')
+    .eq('roblox_user_id',String(session.userId))
+    .order('created_at',{ascending:false});
+   if(error)throw error;
+   return res.status(200).json({applications:data||[]});
+  }
   if(!session)return res.status(401).json({error:'Sign in with Roblox before applying.'});
   const b=req.body||{},departments=['Staffing','Public Relations'];
   if(!departments.includes(b.department))return res.status(400).json({error:'Choose a valid department.'});
